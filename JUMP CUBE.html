@@ -1,0 +1,605 @@
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry Dash Clone - Pro Edition</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(45deg, #1a1a2e, #16213e, #0f0f23);
+            color: white;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            border: 4px solid #00ff88;
+            border-radius: 20px;
+            box-shadow: 0 0 50px #00ff88, inset 0 0 50px rgba(0,255,136,0.1);
+            background: #000;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            cursor: pointer;
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            font-size: 20px;
+            text-shadow: 2px 2px 4px #000;
+        }
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ff88;
+            font-size: 16px;
+            text-align: center;
+            text-shadow: 2px 2px 4px #000;
+            z-index: 100;
+        }
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        .screen.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .title {
+            font-size: 48px;
+            color: #00ff88;
+            text-shadow: 0 0 20px #00ff88;
+            margin-bottom: 40px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        @keyframes glow {
+            from { text-shadow: 0 0 20px #00ff88; }
+            to { text-shadow: 0 0 40px #00ff88, 0 0 60px #00ff88; }
+        }
+        .button {
+            background: linear-gradient(45deg, #ffaa00, #ff6600);
+            border: none;
+            padding: 15px 40px;
+            margin: 10px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255,170,0,0.5);
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(255,170,0,0.8);
+        }
+        .button:active {
+            transform: scale(0.98);
+        }
+        .pause-menu {
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #00ff88;
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            max-width: 400px;
+        }
+        .pause-menu .button {
+            width: 200px;
+            margin: 15px 0;
+        }
+        .shop-item {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            margin: 10px;
+            border-radius: 15px;
+            text-align: center;
+            width: 250px;
+            backdrop-filter: blur(10px);
+        }
+        #coins {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px #000;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        
+        <div id="ui">
+            <div>Score: <span id="score">0</span></div>
+            <div>Best: <span id="bestScore">0</span></div>
+        </div>
+        <div id="coins">Coins: <span id="coinsCount">0</span> 💎</div>
+        <div id="instructions">TAP / Hold SPACE to Jump! | P: Pause</div>
+
+        <!-- Main Menu -->
+        <div id="mainMenu" class="screen active">
+            <div class="title">Geometry Dash Clone</div>
+            <button class="button" id="playBtn">▶ PLAY</button>
+            <button class="button" id="shopBtn">🛒 SHOP</button>
+            <button class="button" id="settingsBtn">⚙ SETTINGS</button>
+        </div>
+
+        <!-- Pause Menu -->
+        <div id="pauseMenu" class="screen pause-menu">
+            <div style="font-size: 32px; color: #00ff88; margin-bottom: 20px;">PAUSED</div>
+            <button class="button" id="resumeBtn">▶ RESUME</button>
+            <button class="button" id="restartBtn">🔄 RESTART</button>
+            <button class="button" id="mainMenuBtn">🏠 MAIN MENU</button>
+        </div>
+
+        <!-- Game Over -->
+        <div id="gameOverScreen" class="screen">
+            <div class="title">Game Over</div>
+            <div style="font-size: 28px; margin-bottom: 20px;">Score: <span id="finalScore">0</span></div>
+            <div style="font-size: 24px; margin-bottom: 30px;">Coins Earned: +<span id="earnedCoins">0</span> 💎</div>
+            <button class="button" id="playAgainBtn">🔄 PLAY AGAIN</button>
+            <button class="button" id="gameOverMainBtn">🏠 MAIN MENU</button>
+        </div>
+
+        <!-- Shop -->
+        <div id="shopScreen" class="screen">
+            <div style="font-size: 36px; color: #ffd700; margin-bottom: 20px;">SHOP 💎</div>
+            <div style="font-size: 20px; margin-bottom: 20px;">Coins: <span id="shopCoins">0</span></div>
+            <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 20px;">
+                <div class="shop-item">
+                    <div style="font-size: 24px;">🚀 Speed Boost</div>
+                    <div>50 Coins</div>
+                    <button class="button" id="buySpeed">BUY</button>
+                </div>
+                <div class="shop-item">
+                    <div style="font-size: 24px;">🦘 Jump Power</div>
+                    <div>75 Coins</div>
+                    <button class="button" id="buyJump">BUY</button>
+                </div>
+                <div class="shop-item">
+                    <div style="font-size: 24px;">🎨 Color</div>
+                    <div>100 Coins</div>
+                    <button class="button" id="buyColor">BUY</button>
+                </div>
+            </div>
+            <button class="button" id="shopBackBtn" style="margin-top: 30px;">⬅ BACK</button>
+        </div>
+
+        <!-- Settings -->
+        <div id="settingsScreen" class="screen">
+            <div style="font-size: 36px; margin-bottom: 30px;">⚙ SETTINGS</div>
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 20px; font-size: 18px;">
+                <label>Sound: <input type="range" id="soundSlider" min="0" max="100" value="100"></label>
+                <label>Difficulty: 
+                    <select id="difficultySelect">
+                        <option value="easy">🟢 Easy</option>
+                        <option value="normal" selected>🟡 Normal</option>
+                        <option value="hard">🔴 Hard</option>
+                    </select>
+                </label>
+            </div>
+            <button class="button" id="settingsBackBtn" style="margin-top: 30px;">⬅ BACK</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Elements
+        const scoreEl = document.getElementById('score');
+        const bestScoreEl = document.getElementById('bestScore');
+        const coinsEl = document.getElementById('coinsCount');
+        const shopCoinsEl = document.getElementById('shopCoins');
+
+        // Game data
+        let gameState = 'menu';
+        let score = 0;
+        let bestScore = parseInt(localStorage.getItem('gdBestScore') || '0');
+        let coins = parseInt(localStorage.getItem('gdCoins') || '0');
+        let upgrades = JSON.parse(localStorage.getItem('gdUpgrades') || '{"speed":0,"jump":0,"color":0}');
+
+        bestScoreEl.textContent = bestScore;
+        updateCoins();
+
+        // Player
+        const player = {
+            x: 100,
+            y: 260,
+            width: 40,
+            height: 40,
+            vy: 0,
+            gravity: 0.8,
+            jumpPower: -15,
+            onGround: true,
+            trail: [],
+            color: '#00ff88'
+        };
+
+        // Game vars
+        let obstacles = [];
+        let obstacleTimer = 0;
+        let scrollOffset = 0;
+        let obstacleSpeed = 5;
+        const groundY = canvas.height - 100;
+        let speedMultiplier = 1;
+        let difficulty = 'normal';
+        let isJumping = false;
+        let volume = 1;
+        let gameSpeed = 1;
+
+        // Audio
+        let audioCtx;
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+
+        function playJumpSound() {
+            if (!audioCtx || volume === 0) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(volume * 0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playHitSound() {
+            if (!audioCtx || volume === 0) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(volume * 0.4, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        function updateCoins() {
+            coinsEl.textContent = coins;
+            shopCoinsEl.textContent = coins;
+        }
+
+        function saveData() {
+            localStorage.setItem('gdBestScore', bestScore);
+            localStorage.setItem('gdCoins', coins);
+            localStorage.setItem('gdUpgrades', JSON.stringify(upgrades));
+        }
+
+        function buyUpgrade(type) {
+            const prices = { speed: 50, jump: 75, color: 100 };
+            if (coins >= prices[type]) {
+                coins -= prices[type];
+                upgrades[type]++;
+                player.jumpPower = -15 - upgrades.jump * 1.5;
+                speedMultiplier = 1 + upgrades.speed * 0.15;
+                const colors = ['#00ff88', '#ffaa00', '#aa44ff', '#ff4444', '#44aaff'];
+                player.color = colors[upgrades.color % colors.length];
+                updateCoins();
+                saveData();
+            } else {
+                alert('Not enough coins! 💎');
+            }
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            if (id) document.getElementById(id).classList.add('active');
+        }
+
+        function startGame() {
+            gameState = 'playing';
+            showScreen('');
+            resetGame();
+            updateDifficultySettings();
+        }
+
+        function resetGame() {
+            score = 0;
+            scoreEl.textContent = 0;
+            player.y = groundY - player.height;
+            player.vy = 0;
+            player.trail = [];
+            player.onGround = true;
+            obstacles = [];
+            obstacleTimer = 0;
+            scrollOffset = 0;
+            gameSpeed = 1;
+        }
+
+        function updateDifficultySettings() {
+            const settings = {
+                easy: { baseInterval: 180, minInterval: 100, speedStart: 4, speedMax: 7 },
+                normal: { baseInterval: 140, minInterval: 70, speedStart: 5, speedMax: 9 },
+                hard: { baseInterval: 100, minInterval: 40, speedStart: 6, speedMax: 12 }
+            };
+            const diff = settings[difficulty];
+            obstacleSpeed = diff.speedStart;
+        }
+
+        function resumeGame() { gameState = 'playing'; showScreen(''); }
+        function restartGame() { startGame(); }
+        function showMainMenu() { gameState = 'menu'; showScreen('mainMenu'); }
+
+        function gameOver() {
+            gameState = 'gameover';
+            playHitSound();
+            const earned = Math.floor(score / 5) + Math.floor(score / 20);
+            coins += earned;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('earnedCoins').textContent = earned;
+            updateCoins();
+            saveData();
+            if (score > bestScore) {
+                bestScore = score;
+                bestScoreEl.textContent = bestScore;
+                saveData();
+            }
+            showScreen('gameOverScreen');
+        }
+
+        // Button listeners
+        document.getElementById('playBtn').onclick = startGame;
+        document.getElementById('shopBtn').onclick = () => showScreen('shopScreen');
+        document.getElementById('settingsBtn').onclick = () => showScreen('settingsScreen');
+        document.getElementById('resumeBtn').onclick = resumeGame;
+        document.getElementById('restartBtn').onclick = restartGame;
+        document.getElementById('mainMenuBtn').onclick = showMainMenu;
+        document.getElementById('playAgainBtn').onclick = restartGame;
+        document.getElementById('gameOverMainBtn').onclick = showMainMenu;
+        document.getElementById('buySpeed').onclick = () => buyUpgrade('speed');
+        document.getElementById('buyJump').onclick = () => buyUpgrade('jump');
+        document.getElementById('buyColor').onclick = () => buyUpgrade('color');
+        document.getElementById('shopBackBtn').onclick = showMainMenu;
+        document.getElementById('settingsBackBtn').onclick = showMainMenu;
+        document.getElementById('soundSlider').oninput = (e) => volume = e.target.value / 100;
+        document.getElementById('difficultySelect').onchange = (e) => { difficulty = e.target.value; };
+
+        // NEW: Advanced obstacle types by difficulty
+        function spawnObstacle() {
+            const obstacleTypes = {
+                easy: [
+                    { w: 30, h: 60, col: '#ff4444', pts: [[0,60],[15,0],[30,60]] }, // Basic spike
+                    { w: 50, h: 40, col: '#ffaa00', pts: [[0,40],[25,0],[50,40]] }  // Saw
+                ],
+                normal: [
+                    { w: 30, h: 60, col: '#ff4444', pts: [[0,60],[15,0],[30,60]] },
+                    { w: 50, h: 40, col: '#ffaa00', pts: [[0,40],[25,0],[50,40]] },
+                    { w: 40, h: 80, col: '#aa44ff', pts: [[0,80],[20,0],[40,80]] }, // Tall spike
+                    { w: 60, h: 30, col: '#44ffaa', pts: [[0,30],[30,0],[60,30]] }  // Wide saw
+                ],
+                hard: [
+                    { w: 25, h: 70, col: '#ff2222', pts: [[0,70],[12,0],[25,70]] }, // Thin tall spike
+                    { w: 40, h: 90, col: '#ff5500', pts: [[0,90],[20,0],[40,90]] }, // Very tall
+                    { w: 70, h: 25, col: '#aa22ff', pts: [[0,25],[35,0],[70,25]] }, // Extra wide
+                    { w: 35, h: 50, col: '#ffaa22', pts: [[0,50],[17,0],[35,50]] }, // Double spike
+                    { w: 80, h: 20, col: '#22ffaa', pts: [[0,20],[40,0],[80,20]] }  // Massive saw
+                ]
+            };
+
+            const types = obstacleTypes[difficulty];
+            const t = types[Math.floor(Math.random() * types.length)];
+            obstacles.push({ 
+                x: canvas.width + 50, 
+                y: groundY - t.h, 
+                width: t.w, 
+                height: t.h, 
+                color: t.col, 
+                points: t.pts 
+            });
+        }
+
+        function updateObstacles() {
+            obstacleTimer++;
+            
+            // Difficulty-based spawn rate
+            const spawnRates = {
+                easy: 180,
+                normal: 140,
+                hard: 100
+            };
+            const baseInterval = spawnRates[difficulty];
+            
+            if (obstacleTimer >= baseInterval / (gameSpeed * speedMultiplier)) {
+                spawnObstacle();
+                obstacleTimer = 0;
+            }
+
+            // Progressive speed increase
+            gameSpeed = Math.min(2.5, 1 + score * 0.0005);
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].x -= obstacleSpeed * gameSpeed * speedMultiplier;
+                if (obstacles[i].x + obstacles[i].width < 0) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreEl.textContent = score;
+                }
+            }
+        }
+
+        function checkCollisions() {
+            if (player.y + player.height >= groundY) {
+                player.y = groundY - player.height;
+                player.vy = 0;
+                player.onGround = true;
+            } else {
+                player.onGround = false;
+            }
+            
+            for (let obs of obstacles) {
+                if (player.x + player.width > obs.x && 
+                    player.x < obs.x + obs.width &&
+                    player.y + player.height > obs.y && 
+                    player.y < obs.y + obs.height) {
+                    gameOver();
+                    return;
+                }
+            }
+        }
+
+        function updatePlayer() {
+            player.vy += player.gravity;
+            player.y += player.vy;
+            player.trail.push({x: player.x + 20, y: player.y + 20});
+            if (player.trail.length > 8) player.trail.shift();
+        }
+
+        function drawPlayer() {
+            // Trail effect
+            player.trail.forEach((p, i) => {
+                ctx.globalAlpha = 0.4 * (1 - i / player.trail.length);
+                ctx.fillStyle = player.color;
+                ctx.fillRect(p.x - 8, p.y - 8, 16, 16);
+            });
+            ctx.globalAlpha = 1;
+            
+            // Player glow
+            ctx.fillStyle = player.color;
+            ctx.shadowColor = player.color;
+            ctx.shadowBlur = 25;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = player.color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(player.x, player.y, player.width, player.height);
+        }
+
+        function drawObstacles() {
+            for (let obs of obstacles) {
+                ctx.fillStyle = obs.color;
+                ctx.shadowColor = obs.color;
+                ctx.shadowBlur = 20;
+                ctx.beginPath();
+                ctx.moveTo(obs.x + obs.points[0][0], obs.y + obs.points[0][1]);
+                for (let i = 1; i < obs.points.length; i++) {
+                    ctx.lineTo(obs.x + obs.points[i][0], obs.y + obs.points[i][1]);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        function drawGround() {
+            ctx.fillStyle = '#654321';
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            
+             // Ground texture
+            ctx.fillStyle = '#8B4513';
+            for (let i = 0; i < canvas.width; i += 35) {
+                ctx.fillRect(i - (scrollOffset * 3) % 35, groundY + 8, 25, 15);
+            }
+        }
+
+        function drawBackground() {
+            // Fast parallax clouds
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            for (let i = 0; i < 6; i++) {
+                const x = (i * 200 - scrollOffset * 0.5) % (canvas.width + 200);
+                ctx.beginPath();
+                ctx.arc(x, 70, 25, 0, Math.PI*2);
+                ctx.arc(x + 35, 65, 35, 0, Math.PI*2);
+                ctx.arc(x + 70, 70, 25, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+            drawGround();
+            drawObstacles();
+            drawPlayer();
+        }
+
+        function gameLoop() {
+            if (gameState === 'playing') {
+                scrollOffset += obstacleSpeed * gameSpeed * speedMultiplier;
+                if (isJumping && player.onGround) {
+                    player.vy = player.jumpPower;
+                    playJumpSound();
+                }
+                updatePlayer();
+                updateObstacles();
+                checkCollisions();
+            }
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Controls - FIXED JUMP (tap/hold works perfectly)
+        document.addEventListener('keydown', e => {
+            if (e.code === 'Space') { 
+                e.preventDefault(); 
+                isJumping = true; 
+            }
+            if (e.code === 'KeyP' || e.code === 'Escape') {
+                if (gameState === 'playing') { 
+                    gameState = 'paused'; 
+                    showScreen('pauseMenu'); 
+                } else if (gameState === 'paused') { 
+                    resumeGame(); 
+                }
+            }
+        });
+
+        document.addEventListener('keyup', e => { 
+            if (e.code === 'Space') isJumping = false; 
+        });
+
+        canvas.addEventListener('mousedown', () => isJumping = true);
+        canvas.addEventListener('mouseup', () => isJumping = false);
+        
+        // Mobile touch - PERFECT JUMP
+        canvas.addEventListener('touchstart', e => { 
+            e.preventDefault(); 
+            isJumping = true; 
+        });
+        canvas.addEventListener('touchend', e => { 
+            e.preventDefault(); 
+            isJumping = false; 
+        });
+
+        // Start game loop
+        gameLoop();
+
+        // Audio resume
+        document.body.addEventListener('click', () => {
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }, { once: true });
+    </script>
+</body>
+</html>
